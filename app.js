@@ -63,7 +63,11 @@ const REAL = {
     let r, j;
     try { r = await fetch("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=" + encodeURIComponent(FBC.apiKey), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password: pw, returnSecureToken: true }) }); j = await r.json(); }
     catch (e) { throw new Error("Couldn't reach the sign-in service. Check your connection."); }
-    if (!r.ok) { const code = String(j && j.error && j.error.message || "").split(" ")[0]; throw new Error(AUTH_ERR[code] || "Sign-in failed. Try again."); }
+    if (!r.ok) {
+      const msg = String(j && j.error && j.error.message || ""), code = msg.split(" ")[0];
+      if (r.status === 403 || /referer|API key/i.test(msg)) throw new Error("This web address isn't allowed to sign in yet. Your password is fine; the database's settings need this address added.");
+      throw new Error(AUTH_ERR[code] || "Sign-in failed. Try again.");
+    }
     return { uid: j.localId, email: j.email || email, rt: j.refreshToken, tok: j.idToken, exp: Date.now() + (+j.expiresIn || 3600) * 1000 };
   },
   async refresh(rt) {
